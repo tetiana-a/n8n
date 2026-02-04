@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>n8n — Покроковий гайд</title>
+  <meta name="color-scheme" content="dark" />
+  <style>
+    :root{
+      --bg:#050712;
+      --panel:rgba(13,16,28,.58);
+      --panel2:rgba(13,16,28,.38);
+      --stroke:rgba(255,255,255,.10);
+      --stroke2:rgba(255,255,255,.14);
+      --text:rgba(255,255,255,.92);
+      --muted:rgba(255,255,255,.68);
+      --muted2:rgba(255,255,255,.52);
+      --gold:#D9B66A;
+      --gold2:#F2E6B6;
+      --brand:#7C5CFF;
+      --aqua:#00D4FF;
+      --ok:#36d399;
+      --shadow: 0 22px 70px rgba(0,0,0,.62);
+      --radius: 18px;
+      --radius2: 28px;
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; margin:0; background:var(--bg); color:var(--text); font-family:var(--font); }
+    canvas#bg{ position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0; }
+
+    .vignette{
+      position:fixed; inset:0; z-index:1; pointer-events:none;
+      background:
+        radial-gradient(1200px 700px at 20% 10%, rgba(217,182,106,.12), transparent 55%),
+        radial-gradient(1000px 650px at 85% 25%, rgba(0,212,255,.10), transparent 60%),
+        radial-gradient(900px 600px at 50% 110%, rgba(124,92,255,.10), transparent 60%),
+        radial-gradient(1200px 900px at 50% 50%, transparent 55%, rgba(0,0,0,.58) 92%),
+        linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,.35));
+      mix-blend-mode: screen;
+    }
+    .grain{
+      position:fixed; inset:-30%; z-index:1; pointer-events:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.28'/%3E%3C/svg%3E");
+      opacity:.10;
+      transform: rotate(8deg);
+      mix-blend-mode: overlay;
+    }
+
+    .wrap{
+      position:relative; z-index:2;
+      min-height:100%;
+      display:flex; justify-content:center; align-items:stretch;
+      padding: clamp(14px, 2.2vw, 26px);
+      padding-top: max(18px, env(safe-area-inset-top));
+      padding-bottom: max(18px, env(safe-area-inset-bottom));
+    }
+    .grid{
+      width:min(1180px, 100%);
+      display:grid;
+      gap: clamp(12px, 2vw, 18px);
+      grid-template-columns: 1.08fr .92fr;
+      align-items:start;
+    }
+    @media (max-width: 980px){ .grid{ grid-template-columns:1fr; } }
+
+    .card{
+      border-radius: var(--radius2);
+      overflow:hidden;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255,255,255,.10);
+      background:
+        radial-gradient(900px 500px at 10% 0%, rgba(217,182,106,.12), transparent 55%),
+        radial-gradient(700px 450px at 100% 10%, rgba(0,212,255,.08), transparent 60%),
+        linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .top{
+      display:flex; gap: 14px; align-items:flex-start; justify-content:space-between;
+      padding: clamp(16px, 2.1vw, 24px);
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      background:
+        linear-gradient(135deg, rgba(217,182,106,.14), rgba(124,92,255,.12), rgba(0,212,255,.10));
+    }
+    .brand{ display:flex; gap: 12px; align-items:center; min-width:0; }
+    .logo{
+      width: 46px; height: 46px; border-radius: 16px; flex:0 0 auto; position:relative;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.24), rgba(255,255,255,.02)),
+        linear-gradient(135deg, rgba(217,182,106,.95), rgba(0,212,255,.75));
+      border: 1px solid rgba(255,255,255,.18);
+      box-shadow: 0 14px 40px rgba(217,182,106,.18);
+    }
+    .logo:after{
+      content:""; position:absolute; inset:10px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,.38));
+    }
+    .title{ min-width:0; }
+    .title h1{
+      margin:0;
+      font-size: clamp(18px, 2.4vw, 26px);
+      letter-spacing: .25px;
+      line-height: 1.06;
+    }
+    .title p{
+      margin: 7px 0 0;
+      color: var(--muted);
+      font-size: clamp(12.5px, 1.7vw, 14px);
+      line-height: 1.35;
+    }
+
+    .pillrow{ display:flex; gap: 8px; flex-wrap:wrap; justify-content:flex-end; align-items:center; }
+    .pill{
+      display:inline-flex; align-items:center; gap: 8px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.22);
+      color: rgba(255,255,255,.70);
+      font-size: 12px;
+      user-select:none;
+    }
+    .dot{ width: 8px; height: 8px; border-radius: 99px; background: var(--gold); box-shadow: 0 0 0 6px rgba(217,182,106,.10); }
+
+    .controls{
+      display:flex; gap: 10px; flex-wrap:wrap; align-items:center; justify-content:space-between;
+      padding: 14px clamp(16px, 2.1vw, 24px);
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.18);
+    }
+
+    .btnbar{ display:flex; gap: 10px; flex-wrap:wrap; align-items:center; }
+    .btn{
+      appearance:none; border:0; cursor:pointer;
+      padding: 10px 12px;
+      border-radius: 14px;
+      color: rgba(255,255,255,.92);
+      background: rgba(255,255,255,.07);
+      border: 1px solid rgba(255,255,255,.12);
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+      display:inline-flex; align-items:center; gap: 10px;
+      font-weight: 700;
+      letter-spacing: .2px;
+      font-size: 13px;
+      user-select:none;
+      touch-action: manipulation;
+    }
+    .btn:hover{ background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.18); transform: translateY(-1px); }
+    .btn:active{ transform: translateY(0px) scale(.99); }
+    .btn.primary{
+      background: linear-gradient(135deg, rgba(217,182,106,.95), rgba(0,212,255,.70));
+      border-color: rgba(255,255,255,.18);
+      box-shadow: 0 14px 40px rgba(217,182,106,.14);
+      color: rgba(10,10,14,.92);
+    }
+    .btn.ghost{ background: rgba(0,0,0,.18); }
+    .btn.small{ padding: 9px 10px; border-radius: 12px; font-weight:700; }
+    .btn[disabled]{ opacity:.5; cursor:not-allowed; transform:none !important; }
+    .icon{ width: 16px; height: 16px; display:inline-block; }
+    .k{
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: rgba(0,0,0,.28);
+      border: 1px solid rgba(255,255,255,.10);
+      color: rgba(255,255,255,.82);
+    }
+
+    .stepbox{ padding: clamp(16px, 2.1vw, 24px); }
+    .stephead{
+      display:flex; align-items:flex-start; justify-content:space-between; gap: 12px;
+      margin-bottom: 12px;
+    }
+    .badge{
+      display:inline-flex; align-items:center; gap: 8px;
+      width: fit-content;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.16);
+      color: rgba(255,255,255,.86);
+      font-weight: 800;
+      font-size: 12px;
+    }
+    .badge .dot{ background: var(--aqua); box-shadow: 0 0 0 6px rgba(0,212,255,.10); }
+    .h2{ margin: 8px 0 0; font-size: clamp(16px, 2.1vw, 20px); line-height:1.2; letter-spacing:.2px; }
+    .desc{ margin: 8px 0 0; color: var(--muted); line-height: 1.55; font-size: 14px; max-width: 72ch; }
+
+    .progress{ display:flex; gap: 6px; align-items:center; justify-content:flex-end; flex-wrap:wrap; }
+    .bar{
+      height: 8px; width: 180px; max-width: 38vw;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 999px;
+      overflow:hidden;
+    }
+    .bar > span{
+      display:block; height:100%; width: 0%;
+      background: linear-gradient(90deg, rgba(217,182,106,.95), rgba(0,212,255,.70));
+      transition: width .22s ease;
+    }
+    .progress small{ color: var(--muted2); font-size: 12px; }
+
+    .list{
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+      display:flex; flex-direction:column; gap: 10px;
+    }
+    .li{
+      padding: 12px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.16);
+      display:flex; gap: 10px; align-items:flex-start;
+    }
+    .li .num{
+      width: 28px; height: 28px; border-radius: 12px; flex:0 0 auto;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.12);
+      display:flex; align-items:center; justify-content:center;
+      font-weight: 900;
+      color: rgba(255,255,255,.86);
+      margin-top: 1px;
+    }
+    .li p{ margin:0; color: rgba(255,255,255,.86); line-height:1.45; font-size: 13.6px; }
+    .li p b{ color: rgba(255,255,255,.96); }
+
+    .code{
+      margin-top: 10px;
+      padding: 12px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.28);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: rgba(255,255,255,.86);
+      overflow:auto;
+      max-height: 220px;
+    }
+
+    .audio{
+      display:flex; gap: 10px; align-items:center; flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    .slider{
+      display:flex; align-items:center; gap: 8px;
+      padding: 8px 10px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
+    }
+    input[type="range"]{
+      -webkit-appearance:none; appearance:none;
+      width: 130px; max-width: 44vw;
+      height: 4px;
+      background: rgba(255,255,255,.18);
+      border-radius: 999px;
+      outline:none;
+    }
+    input[type="range"]::-webkit-slider-thumb{
+      -webkit-appearance:none; appearance:none;
+      width: 14px; height: 14px; border-radius: 999px;
+      background: rgba(255,255,255,.92);
+      border: 1px solid rgba(0,0,0,.35);
+      box-shadow: 0 6px 20px rgba(0,0,0,.35);
+      cursor:pointer;
+    }
+    input[type="range"]::-moz-range-thumb{
+      width: 14px; height: 14px; border-radius: 999px;
+      background: rgba(255,255,255,.92);
+      border: 1px solid rgba(0,0,0,.35);
+      box-shadow: 0 6px 20px rgba(0,0,0,.35);
+      cursor:pointer;
+    }
+
+    .panel{ padding: clamp(16px, 2.1vw, 24px); border-top: 1px solid rgba(255,255,255,.10); }
+    .panel h3{ margin:0 0 10px; font-size: 14px; letter-spacing:.2px; color: rgba(255,255,255,.90); }
+    .qa{ display:flex; flex-direction:column; gap: 10px; }
+    .q{
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.16);
+    }
+    .q b{ display:block; font-size: 13px; margin-bottom: 6px; }
+    .q span{ color: var(--muted); font-size: 13px; line-height: 1.45; }
+
+    .toast{
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      background: rgba(0,0,0,.62);
+      border: 1px solid rgba(255,255,255,.12);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      color: rgba(255,255,255,.90);
+      padding: 10px 12px; border-radius: 14px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.55);
+      opacity: 0; pointer-events:none; transition: opacity .18s ease, transform .18s ease;
+      z-index: 10; font-size: 13px;
+    }
+    .toast.show{ opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+    @media (prefers-reduced-motion: reduce){
+      .btn{ transition:none; }
+      .bar > span{ transition:none; }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="wrap">
+    <div class="grid">
+      <!-- LEFT -->
+      <section class="card" aria-label="Покроковий гайд n8n">
+        <header class="top">
+          <div class="brand">
+            <div class="logo" aria-hidden="true"></div>
+            <div class="title">
+              <h1>n8n — покроково</h1>
+              <p>Кроки: Trigger → Дії → Тест → Помилки → Active.</p>
+            </div>
+          </div>
+          <div class="pillrow">
+            <div class="pill"><span class="dot"></span> Luxury Starfield</div>
+            <div class="pill">UA</div>
+            <div class="pill">Responsive</div>
+          </div>
+        </header>
+
+        <div class="controls">
+          <div class="btnbar">
+            <button class="btn primary" id="btnStart" title="Почати (S)">
+              <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M8 5v14l12-7-12-7Z" fill="rgba(0,0,0,.84)"/></svg>
+              Почати <span class="k">S</span>
+            </button>
+            <button class="btn" id="btnPrev" title="Попередній крок (←)">
+              <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M15 6 9 12l6 6" stroke="rgba(255,255,255,.92)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Назад <span class="k">←</span>
+            </button>
+            <button class="btn" id="btnNext" title="Наступний крок (→)">
+              Далі <span class="k">→</span>
+              <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="rgba(255,255,255,.92)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="btn ghost" id="btnCopy" title="Скопіювати команди/шаблони">
+              <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M9 9h10v10H9V9Z" stroke="rgba(255,255,255,.92)" stroke-width="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" stroke="rgba(255,255,255,.92)" stroke-width="2"/></svg>
+              Copy
+            </button>
+            <button class="btn ghost" id="btnMotion" title="Motion (M)">
+              <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M4 12h16" stroke="rgba(255,255,255,.92)" stroke-width="2" stroke-linecap="round"/><path d="M4 6h10" stroke="rgba(255,255,255,.72)" stroke-width="2" stroke-linecap="round"/><path d="M4 18h10" stroke="rgba(255,255,255,.72)" stroke-width="2" stroke-linecap="round"/></svg>
+              Motion <span class="k">M</span>
+            </button>
+          </div>
+
+          <div class="audio" aria-label="Музика">
+            <button class="btn small" id="btnMusic" title="Play / Pause (P)">
+              <svg class="icon" id="musicIcon" viewBox="0 0 24 24" fill="none">
+                <path d="M8 5v14l12-7-12-7Z" fill="rgba(255,255,255,.95)"/>
+              </svg>
+              Музика <span class="k">P</span>
+            </button>
+            <div class="slider">
+              <span style="color:var(--muted);font-size:12px;">Vol</span>
+              <input id="vol" type="range" min="0" max="1" step="0.01" value="0.35" aria-label="Гучність" />
+            </div>
+          </div>
+        </div>
+
+        <div class="stepbox">
+          <div class="stephead">
+            <div class="meta">
+              <div class="badge"><span class="dot"></span> <span id="stepBadge">Крок 1</span></div>
+              <h2 class="h2" id="stepTitle"></h2>
+              <p class="desc" id="stepDesc"></p>
+            </div>
+            <div class="progress">
+              <div class="bar" aria-hidden="true"><span id="barFill"></span></div>
+              <small id="progText">1 / 9</small>
+            </div>
+          </div>
+
+          <ul class="list" id="stepList"></ul>
+          <div class="code" id="stepCode" hidden></div>
+        </div>
+      </section>
+
+      <!-- RIGHT -->
+      <aside class="card" aria-label="Швидка панель">
+        <header class="top">
+          <div class="brand">
+            <div class="logo" aria-hidden="true" style="background:
+              radial-gradient(circle at 30% 30%, rgba(255,255,255,.24), rgba(255,255,255,.02)),
+              linear-gradient(135deg, rgba(0,212,255,.85), rgba(217,182,106,.90));"></div>
+            <div class="title">
+              <h1>Швидка панель</h1>
+              <p>Де дивитися помилки, як тестити, чому “падає” і що робити.</p>
+            </div>
+          </div>
+          <div class="pillrow">
+            <div class="pill">Troubleshoot</div>
+            <div class="pill">Shortcuts</div>
+          </div>
+        </header>
+
+        <div class="panel">
+          <h3>Найчастіші питання</h3>
+          <div class="qa" id="qa"></div>
+        </div>
+
+        <div class="panel">
+          <h3>Чеклист перед Active</h3>
+          <ul class="list" style="margin-top:0" id="checklist"></ul>
+        </div>
+
+        <div class="panel">
+          <h3>Мікро-шпаргалка</h3>
+          <div class="code" id="cheat" style="margin-top:0"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ✅ ТУТ ТВОЯ МУЗИКА З НОУТБУКА (поклади music.mp3 поруч з index.html) -->
+  <audio id="bgMusic" src="/Deus_X_-_Move_Like_Yourself_feat_Anikoyoga_(SkySound.cc).mp3" preload="auto" loop></audio>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    // ---------- Content ----------
+    const steps = [
+      { title:"Підготовка: що таке n8n і як його відкрити",
+        desc:"n8n — конструктор автоматизацій: тригер → дії → результат. Ти з’єднуєш nodes у систему.",
+        bullets:[
+          {b:"Відкрий n8n", t:"Cloud або self-hosted. Переконайся, що бачиш створення workflow."},
+          {b:"Логіка", t:"Trigger запускає, nodes обробляють, кінцевий node відправляє/зберігає результат."},
+          {b:"Назви", t:"давай чіткі назви: “Webhook → Set → HTTP → Notify”."}
+        ]},
+      { title:"Створи workflow",
+        desc:"Базова структура: Trigger → обробка → дія. Це фундамент для Telegram/AI/CRM.",
+        bullets:[
+          {b:"New Workflow", t:"створи новий workflow."},
+          {b:"Додай Trigger", t:"Webhook або Telegram Trigger."},
+          {b:"Зберігай", t:"після кожного важливого кроку."}
+        ]},
+      { title:"Trigger: Webhook (швидкий старт)",
+        desc:"Webhook — URL, який n8n “слухає”. Відправляєш POST → workflow запускається.",
+        bullets:[
+          {b:"Webhook node", t:"Method POST, Path /demo."},
+          {b:"Listen for test event", t:"увімкни тестовий режим і надішли запит."},
+          {b:"Payload", t:"переконайся, що body.text реально прийшов."}
+        ],
+        code:`curl -X POST "https://YOUR_N8N_HOST/webhook-test/demo" \\
+  -H "Content-Type: application/json" \\
+  -d '{"text":"Привіт, n8n!"}'`
+      },
+      { title:"Set: підготовка даних",
+        desc:"Set node робить чисті поля для наступних кроків (щоб все було стабільно).",
+        bullets:[
+          {b:"Set node", t:"після Webhook. За потреби увімкни Keep Only Set."},
+          {b:"Поле", t:"message = {{$json.body.text}}"},
+          {b:"Execute node", t:"подивись Output і переконайся, що message не пустий."}
+        ]},
+      { title:"HTTP Request: виклик API",
+        desc:"HTTP Request — універсальний міст у будь-які сервіси: AI, CRM, Sheets, платежі.",
+        bullets:[
+          {b:"URL + метод", t:"вкажи endpoint і POST/GET."},
+          {b:"Headers", t:"Authorization / Content-Type — найчастіше причина помилок."},
+          {b:"Body", t:"передай {{$json.message}} або інші поля."}
+        ],
+        code:`{ "input": "{{$json.message}}" }`
+      },
+      { title:"Помилки: контроль як у продакшені",
+        desc:"Професійно: будь-який fail → лог + повідомлення. Ти бачиш, що зламалось, і де.",
+        bullets:[
+          {b:"Error flow", t:"налаштуй Error Trigger / Error Workflow (залежить від версії n8n)."},
+          {b:"Лог", t:"запиши error.message + node.name + executionId."},
+          {b:"Notify", t:"відправ собі в Telegram/Email: що впало і чому."}
+        ]},
+      { title:"Тестування: стабільність",
+        desc:"Тест = вхід → очікуваний вихід → перевірка кожного node.",
+        bullets:[
+          {b:"По вузлах", t:"Execute кожен node і дивись Output."},
+          {b:"Expressions", t:"перевір preview, щоб {{$json...}} не був undefined."},
+          {b:"Повтор", t:"один payload → однаковий результат."}
+        ]},
+      { title:"Active: запуск у реальність",
+        desc:"Після тестів — вмикай Active. Тоді workflow працює автоматично.",
+        bullets:[
+          {b:"Active", t:"увімкни перемикач."},
+          {b:"Production Webhook", t:"використовуй production endpoint для реальних інтеграцій."},
+          {b:"Executions", t:"моніторинг успіхів/помилок."}
+        ]},
+      { title:"Масштаб: як система",
+        desc:"Коли workflow багато — важлива архітектура: назви, credentials, шаблони, env.",
+        bullets:[
+          {b:"Naming", t:"єдиний стиль назв, версії v1/v2."},
+          {b:"Secrets", t:"ключі — лише в Credentials / ENV, не в тексті nodes."},
+          {b:"Шаблони", t:"створи base-workflow і клонуй."}
+        ]}
+    ];
+
+    const qa = [
+      {q:"Де дивитися помилку?", a:"Executions → failed run → node → Error/Output."},
+      {q:"Чому не відповідає бот?", a:"Workflow не Active, або Trigger не ловить події, або Chat ID/credentials не налаштовані."},
+      {q:"Чому node червоний?", a:"Порожні/неправильні дані, відсутній токен, або невірний формат body/headers."},
+      {q:"Як швидко перевірити expressions?", a:"Add Expression → preview → переконайся, що значення не undefined."}
+    ];
+
+    const checklist = [
+      "Trigger реально отримує подію (є payload).",
+      "Set нормалізує поля (message існує).",
+      "HTTP має правильні Headers/Body.",
+      "Є базове логування помилок.",
+      "Після тесту — Active увімкнений."
+    ];
+
+    const cheat = `Шпаргалка:
+• {{$json}} — output попереднього node
+• {{$json.body}} — Webhook body
+• {{$node["Set"].json.message}} — взяти поле з Set
+• 401 = токен/авторизація
+• 404 = URL/endpoint
+• 422 = формат даних`;
+
+    // ---------- UI ----------
+    const $ = (s) => document.querySelector(s);
+    const stepBadge = $("#stepBadge");
+    const stepTitle = $("#stepTitle");
+    const stepDesc  = $("#stepDesc");
+    const stepList  = $("#stepList");
+    const stepCode  = $("#stepCode");
+    const barFill   = $("#barFill");
+    const progText  = $("#progText");
+    const toast     = $("#toast");
+
+    const btnStart = $("#btnStart");
+    const btnPrev  = $("#btnPrev");
+    const btnNext  = $("#btnNext");
+    const btnCopy  = $("#btnCopy");
+    const btnMotion= $("#btnMotion");
+
+    const qaBox = $("#qa");
+    const checklistBox = $("#checklist");
+    const cheatBox = $("#cheat");
+
+    qaBox.innerHTML = qa.map(item => `
+      <div class="q"><b>${item.q}</b><span>${item.a}</span></div>
+    `).join("");
+
+    checklistBox.innerHTML = checklist.map((t,i)=>`
+      <li class="li"><div class="num">${i+1}</div><p>${t}</p></li>
+    `).join("");
+
+    cheatBox.textContent = cheat;
+
+    let idx = 0;
+    let reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function render(){
+      const s = steps[idx];
+      stepBadge.textContent = `Крок ${idx+1}`;
+      stepTitle.textContent = s.title;
+      stepDesc.textContent  = s.desc;
+      stepList.innerHTML = s.bullets.map((b,i)=>`
+        <li class="li"><div class="num">${i+1}</div><p><b>${b.b}:</b> ${b.t}</p></li>
+      `).join("");
+
+      if (s.code){
+        stepCode.hidden = false;
+        stepCode.textContent = s.code;
+      } else {
+        stepCode.hidden = true;
+        stepCode.textContent = "";
+      }
+
+      const pct = Math.round(((idx+1)/steps.length)*100);
+      barFill.style.width = pct + "%";
+      progText.textContent = `${idx+1} / ${steps.length}`;
+      btnPrev.disabled = idx===0;
+      btnNext.disabled = idx===steps.length-1;
+    }
+
+    function toastMsg(msg){
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(()=>toast.classList.remove("show"), 1600);
+    }
+
+    btnStart.addEventListener("click", ()=>{ idx=0; render(); toastMsg("Почали. Рухайся →"); });
+    btnPrev.addEventListener("click", ()=>{ idx=Math.max(0, idx-1); render(); });
+    btnNext.addEventListener("click", ()=>{ idx=Math.min(steps.length-1, idx+1); render(); });
+
+    btnCopy.addEventListener("click", async ()=>{
+      const pack = [
+        "n8n — Copy Pack",
+        steps[2].code || "",
+        "",
+        "JSON Body template:",
+        steps[4].code || "",
+        "",
+        cheat
+      ].join("\n");
+      try{ await navigator.clipboard.writeText(pack); toastMsg("Скопійовано ✔"); }
+      catch{ toastMsg("Clipboard недоступний (дозволь доступ)."); }
+    });
+
+    btnMotion.addEventListener("click", ()=>{
+      reduceMotion = !reduceMotion;
+      toastMsg(reduceMotion ? "Motion: LOW" : "Motion: ON");
+    });
+
+    // ---------- MUSIC FILE + ANALYSER (звук → світло) ----------
+    const vol = $("#vol");
+    const btnMusic = $("#btnMusic");
+    const musicIcon = $("#musicIcon");
+    const audioEl = $("#bgMusic");
+
+    let audioCtx = null;
+    let analyser = null;
+    let sourceNode = null;
+    let dataArray = null;
+    let playing = false;
+
+    audioEl.volume = parseFloat(vol.value || "0.35");
+
+    function setMusicIcon(isPlaying){
+      musicIcon.innerHTML = isPlaying
+        ? '<path d="M7 5h3v14H7V5Zm7 0h3v14h-3V5Z" fill="rgba(255,255,255,.95)"/>'
+        : '<path d="M8 5v14l12-7-12-7Z" fill="rgba(255,255,255,.95)"/>';
+    }
+
+    function ensureAudio(){
+      if (audioCtx) return;
+
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.85;
+      dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+      // Важливо: це працює нормально, коли сторінка відкрита через http(s), не file://
+      sourceNode = audioCtx.createMediaElementSource(audioEl);
+      sourceNode.connect(analyser);
+      analyser.connect(audioCtx.destination);
+    }
+
+    async function toggleMusic(){
+      ensureAudio();
+
+      if (!playing){
+        await audioCtx.resume?.();
+        try{
+          await audioEl.play();
+          playing = true;
+          setMusicIcon(true);
+          toastMsg("Музика: ON");
+        } catch (e){
+          toastMsg("Не вдалося запустити (перевір файл music.mp3).");
+        }
+      } else {
+        audioEl.pause();
+        playing = false;
+        setMusicIcon(false);
+        toastMsg("Музика: OFF");
+      }
+    }
+
+    btnMusic.addEventListener("click", toggleMusic);
+    vol.addEventListener("input", ()=>{ audioEl.volume = parseFloat(vol.value); });
+
+    // ---------- Keyboard ----------
+    window.addEventListener("keydown",(e)=>{
+      if (e.key==="ArrowRight"){ if (idx<steps.length-1){ idx++; render(); } }
+      if (e.key==="ArrowLeft"){ if (idx>0){ idx--; render(); } }
+      if (e.key.toLowerCase()==="s"){ idx=0; render(); }
+      if (e.key.toLowerCase()==="m"){ reduceMotion = !reduceMotion; toastMsg(reduceMotion ? "Motion: LOW" : "Motion: ON"); }
+      if (e.key.toLowerCase()==="p"){ toggleMusic(); }
+    });
+
+    // ---------- Three.js: Premium Starfield ----------
+    import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+
+    const canvas = document.getElementById("bg");
+    const renderer = new THREE.WebGLRenderer({
+      canvas, antialias:true, alpha:true,
+      powerPreference:"high-performance"
+    });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x050712, 8, 30);
+
+    const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 120);
+    camera.position.set(0, 0.2, 10);
+
+    // Lights — будемо підсилювати від музики
+    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+
+    const goldLight = new THREE.PointLight(0xD9B66A, 1.1, 80);
+    goldLight.position.set(5, 3, 9);
+    scene.add(goldLight);
+
+    const aquaLight = new THREE.PointLight(0x00D4FF, 0.9, 80);
+    aquaLight.position.set(-6, -1, 10);
+    scene.add(aquaLight);
+
+    const violetLight = new THREE.PointLight(0x7C5CFF, 0.8, 80);
+    violetLight.position.set(0, 4, 14);
+    scene.add(violetLight);
+
+    // Starfield layers
+    function makeStars(count, size, zMin, zMax, spread=22){
+      const geo = new THREE.BufferGeometry();
+      const arr = new Float32Array(count*3);
+      for (let i=0;i<count;i++){
+        const x = THREE.MathUtils.randFloatSpread(spread);
+        const y = THREE.MathUtils.randFloatSpread(spread) * 0.65;
+        const z = -THREE.MathUtils.randFloat(zMin, zMax);
+        arr[i*3+0]=x; arr[i*3+1]=y; arr[i*3+2]=z;
+      }
+      geo.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+      const mat = new THREE.PointsMaterial({
+        size,
+        transparent:true,
+        opacity: 0.95,
+        depthWrite:false
+      });
+      return new THREE.Points(geo, mat);
+    }
+
+    const starsFar  = makeStars(2200, 0.012, 12, 60, 30);
+    const starsMid  = makeStars(1600, 0.016, 8,  40, 24);
+    const starsNear = makeStars(900,  0.022, 6,  22, 18);
+
+    starsFar.material.opacity  = 0.65;
+    starsMid.material.opacity  = 0.78;
+    starsNear.material.opacity = 0.90;
+
+    scene.add(starsFar, starsMid, starsNear);
+
+    // Parallax
+    let px=0, py=0;
+    window.addEventListener("pointermove",(e)=>{
+      px = (e.clientX/innerWidth)*2-1;
+      py = (e.clientY/innerHeight)*2-1;
+    }, {passive:true});
+
+    function resize(){
+      const w=innerWidth, h=innerHeight;
+      renderer.setSize(w,h,false);
+      camera.aspect=w/h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", resize, {passive:true});
+    resize();
+
+    // ---- Audio reactive level 0..1 ----
+    function getAudioLevel(){
+      if (!analyser || !dataArray || !playing) return 0;
+
+      analyser.getByteFrequencyData(dataArray);
+
+      let low = 0, mid = 0;
+      const n = dataArray.length;
+
+      const lowStart = 2;
+      const lowEnd   = Math.min(28, n-1);
+      const midStart = Math.min(28, n-1);
+      const midEnd   = Math.min(140, n-1);
+
+      for (let i=lowStart;i<lowEnd;i++) low += dataArray[i];
+      for (let i=midStart;i<midEnd;i++) mid += dataArray[i];
+
+      low /= Math.max(1, (lowEnd-lowStart));
+      mid /= Math.max(1, (midEnd-midStart));
+
+      let level = (low*0.65 + mid*0.35) / 255;
+      return Math.min(1, Math.max(0, level));
+    }
+
+    // Render loop
+    const clock = new THREE.Clock();
+
+    function tick(){
+      const t = clock.getElapsedTime();
+      const L = getAudioLevel();
+
+      // luxury pulse (subtle)
+      const pulse = 0.5 + 0.5*Math.sin(t*2.2);
+      const glow = L * (0.65 + 0.35*pulse);
+
+      if (!reduceMotion){
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, px*0.35, 0.05);
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 0.2 + (-py)*0.18, 0.05);
+
+        starsFar.rotation.y  += 0.00018 + glow*0.00022;
+        starsMid.rotation.y  += 0.00026 + glow*0.00030;
+        starsNear.rotation.y += 0.00034 + glow*0.00038;
+      } else {
+        starsFar.rotation.y  += 0.00010 + glow*0.00012;
+        starsMid.rotation.y  += 0.00012 + glow*0.00014;
+        starsNear.rotation.y += 0.00014 + glow*0.00016;
+      }
+
+      const twA = Math.sin(t*0.35)*0.03;
+      const twB = Math.sin(t*0.45 + 1.2)*0.03;
+      const twC = Math.sin(t*0.55 + 2.0)*0.03;
+
+      const addFar  = glow * 0.06;
+      const addMid  = glow * 0.09;
+      const addNear = glow * 0.12;
+
+      starsFar.material.opacity  = 0.58 + twA + addFar;
+      starsMid.material.opacity  = 0.74 + twB + addMid;
+      starsNear.material.opacity = 0.86 + twC + addNear;
+
+      goldLight.intensity   = 1.05 + glow*0.55;
+      aquaLight.intensity   = 0.85 + glow*0.55;
+      violetLight.intensity = 0.75 + glow*0.45;
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    }
+
+    // Init
+    render();
+    tick();
+    setTimeout(()=>toastMsg("Елітний зоряний фон активний ✦"), 700);
+
+    // Підказка: для MediaElementSource краще запускати через сервер (не file://)
+    // VSCode: Live Server або в терміналі: python -m http.server
+  </script>
+</body>
+</html>
